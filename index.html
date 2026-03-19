@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>📐 单位换算器 | Unit Converter</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'Segoe UI', Tahoma, sans-serif;
+            min-height: 100vh;
+            background: linear-gradient(135deg, #11998e 0%, #38ef7d 100%);
+            padding: 20px;
+        }
+        .container { max-width: 600px; margin: 0 auto; }
+        h1 { text-align: center; color: white; margin-bottom: 20px; font-size: 28px; }
+        
+        .card {
+            background: white;
+            border-radius: 25px;
+            padding: 30px;
+            margin-bottom: 20px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.2);
+        }
+        
+        .category-tabs {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+            margin-bottom: 25px;
+        }
+        
+        .tab-btn {
+            padding: 10px 18px;
+            background: #f0f0f0;
+            border: none;
+            border-radius: 25px;
+            cursor: pointer;
+            font-size: 14px;
+            transition: all 0.3s;
+        }
+        
+        .tab-btn.active, .tab-btn:hover {
+            background: #11998e;
+            color: white;
+        }
+        
+        .converter-row {
+            display: flex;
+            gap: 15px;
+            align-items: center;
+            margin-bottom: 20px;
+        }
+        
+        .converter-input {
+            flex: 1;
+        }
+        
+        .converter-input label {
+            display: block;
+            color: #666;
+            font-size: 13px;
+            margin-bottom: 8px;
+        }
+        
+        .converter-input input, .converter-input select {
+            width: 100%;
+            padding: 15px;
+            border: 2px solid #e0e0e0;
+            border-radius: 12px;
+            font-size: 18px;
+        }
+        
+        .swap-btn {
+            padding: 15px;
+            background: #11998e;
+            color: white;
+            border: none;
+            border-radius: 50%;
+            cursor: pointer;
+            font-size: 20px;
+            margin-top: 25px;
+        }
+        
+        .result-card {
+            background: linear-gradient(135deg, #11998e 0%, #38ef7d 100%);
+            border-radius: 20px;
+            padding: 30px;
+            text-align: center;
+            color: white;
+        }
+        
+        .result-value {
+            font-size: 42px;
+            font-weight: bold;
+            margin-bottom: 10px;
+        }
+        
+        .result-unit { font-size: 18px; opacity: 0.9; }
+        
+        .formula {
+            margin-top: 20px;
+            padding: 15px;
+            background: rgba(255,255,255,0.2);
+            border-radius: 12px;
+            font-size: 14px;
+        }
+        
+        .quick-conversions {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 10px;
+            margin-top: 20px;
+        }
+        
+        .quick-item {
+            padding: 12px;
+            background: #f9f9f9;
+            border-radius: 10px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+        
+        .quick-item:hover { background: #f0f0f0; }
+        .quick-value { font-size: 16px; font-weight: bold; color: #333; }
+        .quick-label { font-size: 12px; color: #888; }
+        
+        .toast {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            background: #10b981;
+            color: white;
+            padding: 15px 25px;
+            border-radius: 10px;
+            display: none;
+            z-index: 1000;
+        }
+        .toast.show { display: block; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>📐 单位换算器</h1>
+        
+        <div class="card">
+            <div class="category-tabs">
+                <button class="tab-btn active" onclick="setCategory('length')">📏 长度</button>
+                <button class="tab-btn" onclick="setCategory('weight')">⚖️ 重量</button>
+                <button class="tab-btn" onclick="setCategory('temperature')">🌡️ 温度</button>
+                <button class="tab-btn" onclick="setCategory('area')">📐 面积</button>
+                <button class="tab-btn" onclick="setCategory('volume')">🧊 体积</button>
+                <button class="tab-btn" onclick="setCategory('speed')">🚀 速度</button>
+            </div>
+            
+            <div class="converter-row">
+                <div class="converter-input">
+                    <label>从</label>
+                    <input type="number" id="fromValue" placeholder="输入数值" oninput="convert()">
+                    <select id="fromUnit" onchange="convert()"></select>
+                </div>
+                
+                <button class="swap-btn" onclick="swapUnits()">⇄</button>
+                
+                <div class="converter-input">
+                    <label>到</label>
+                    <select id="toUnit" onchange="convert()"></select>
+                </div>
+            </div>
+            
+            <div class="result-card">
+                <div class="result-value" id="resultValue">0</div>
+                <div class="result-unit" id="resultUnit">--</div>
+                <div class="formula" id="formula"></div>
+            </div>
+            
+            <div class="quick-conversions" id="quickConversions"></div>
+        </div>
+    </div>
+    
+    <div class="toast" id="toast"></div>
+
+    <script>
+        const categories = {
+            length: {
+                units: ['米', '厘米', '毫米', '千米', '英寸', '英尺', '码', '英里'],
+                factors: [1, 0.01, 0.001, 1000, 0.0254, 0.3048, 0.9144, 1609.344]
+            },
+            weight: {
+                units: ['千克', '克', '毫克', '吨', '磅', '盎司', '斤', '两'],
+                factors: [1, 0.001, 0.000001, 1000, 0.453592, 0.0283495, 0.5, 0.05]
+            },
+            temperature: {
+                units: ['摄氏度', '华氏度', '开尔文'],
+                factors: [1, 1, 1]
+            },
+            area: {
+                units: ['平方米', '平方厘米', '平方千米', '公顷', '亩', '平方英尺', '平方英里'],
+                factors: [1, 0.0001, 1000000, 10000, 666.667, 0.092903, 2589988.11]
+            },
+            volume: {
+                units: ['升', '毫升', '立方米', '加仑', '夸脱', '品脱', '杯', '毫升(美)'],
+                factors: [1, 0.001, 1000, 3.78541, 0.946353, 0.473176, 0.236588, 0.001]
+            },
+            speed: {
+                units: ['米/秒', '千米/小时', '英里/小时', '节', '英尺/秒'],
+                factors: [1, 0.277778, 0.44704, 0.514444, 0.3048]
+            }
+        };
+        
+        let currentCategory = 'length';
+        
+        function setCategory(cat) {
+            currentCategory = cat;
+            document.querySelectorAll('.tab-btn').forEach(btn => {
+                btn.classList.toggle('active', btn.textContent.includes(getCategoryName(cat)));
+            });
+            updateUnits();
+            convert();
+        }
+        
+        function getCategoryName(cat) {
+            const names = {
+                length: '长度',
+                weight: '重量',
+                temperature: '温度',
+                area: '面积',
+                volume: '体积',
+                speed: '速度'
+            };
+            return names[cat];
+        }
+        
+        function updateUnits() {
+            const cat = categories[currentCategory];
+            const fromSelect = document.getElementById('fromUnit');
+            const toSelect = document.getElementById('toUnit');
+            
+            fromSelect.innerHTML = cat.units.map((u, i) => `<option value="${i}">${u}</option>`).join('');
+            toSelect.innerHTML = cat.units.map((u, i) => `<option value="${i}">${u}</option>`).join('');
+            
+            if (currentCategory === 'temperature') {
+                fromSelect.value = 0;
+                toSelect.value = 1;
+            } else {
+                fromSelect.value = 0;
+                toSelect.value = 1;
+            }
+            
+            renderQuickConversions();
+        }
+        
+        function convert() {
+            const cat = categories[currentCategory];
+            const value = parseFloat(document.getElementById('fromValue').value) || 0;
+            const fromIdx = parseInt(document.getElementById('fromUnit').value);
+            const toIdx = parseInt(document.getElementById('toUnit').value);
+            
+            let result;
+            
+            if (currentCategory === 'temperature') {
+                result = convertTemperature(value, fromIdx, toIdx);
+            } else {
+                const baseValue = value * cat.factors[fromIdx];
+                result = baseValue / cat.factors[toIdx];
+            }
+            
+            document.getElementById('resultValue').textContent = result.toLocaleString('zh-CN', {maximumFractionDigits: 6});
+            document.getElementById('resultUnit').textContent = cat.units[toIdx];
+            document.getElementById('formula').textContent = 
+                `${value} ${cat.units[fromIdx]} = ${result.toLocaleString('zh-CN', {maximumFractionDigits: 6})} ${cat.units[toIdx]}`;
+        }
+        
+        function convertTemperature(value, from, to) {
+            let celsius;
+            
+            if (from === 0) celsius = value;
+            else if (from === 1) celsius = (value - 32) * 5 / 9;
+            else celsius = value - 273.15;
+            
+            if (to === 0) return celsius;
+            else if (to === 1) return celsius * 9 / 5 + 32;
+            else return celsius + 273.15;
+        }
+        
+        function swapUnits() {
+            const fromSelect = document.getElementById('fromUnit');
+            const toSelect = document.getElementById('toUnit');
+            const temp = fromSelect.value;
+            fromSelect.value = toSelect.value;
+            toSelect.value = temp;
+            convert();
+        }
+        
+        function renderQuickConversions() {
+            const cat = categories[currentCategory];
+            const quick = document.getElementById('quickConversions');
+            
+            const commonPairs = {
+                length: [[0, 4], [0, 3], [1, 2]],
+                weight: [[0, 4], [0, 6], [1, 2]],
+                temperature: [[0, 1], [0, 2]],
+                area: [[0, 4], [0, 3], [0, 5]],
+                volume: [[0, 3], [0, 6], [0, 1]],
+                speed: [[0, 1], [0, 2], [0, 3]]
+            };
+            
+            const pairs = commonPairs[currentCategory] || [[0, 1]];
+            
+            quick.innerHTML = pairs.map(([from, to]) => {
+                let result;
+                if (currentCategory === 'temperature') {
+                    result = convertTemperature(1, from, to);
+                } else {
+                    result = cat.factors[from] / cat.factors[to];
+                }
+                return `
+                    <div class="quick-item" onclick="setQuickConversion(${from}, ${to}, ${result})">
+                        <div class="quick-value">1 ${cat.units[from]}</div>
+                        <div class="quick-label">= ${result.toFixed(4)} ${cat.units[to]}</div>
+                    </div>
+                `;
+            }).join('');
+        }
+        
+        function setQuickConversion(from, to, value) {
+            document.getElementById('fromUnit').value = from;
+            document.getElementById('toUnit').value = to;
+            document.getElementById('fromValue').value = 1;
+            convert();
+        }
+        
+        // Initialize
+        updateUnits();
+        convert();
+    </script>
+</body>
+</html>
